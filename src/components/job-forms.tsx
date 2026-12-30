@@ -2,12 +2,13 @@
 
 import { useActionState, useState } from "react";
 import { createJob, deleteJob, setJobArchived, updateJob } from "@/app/actions";
-import { formatMinutes } from "@/lib/format";
+import { earnings, formatMinutes, formatMoney } from "@/lib/format";
 import { OTHER_COLOR } from "@/lib/job-colors";
 import type { FormState, Job } from "@/lib/types";
 import { FormMessage } from "./form-message";
 import { Icon } from "./icon";
 import { Modal } from "./modal";
+import { MoneyInput } from "./money-input";
 
 function JobFields({ job }: { job?: Job }) {
   return (
@@ -20,6 +21,14 @@ function JobFields({ job }: { job?: Job }) {
         <span>Mô tả (không bắt buộc)</span>
         <textarea className="input" name="description" rows={3} maxLength={1000} defaultValue={job?.description} />
       </label>
+      <MoneyInput
+        name="hourly_rate"
+        label="Tiền công mỗi giờ (không bắt buộc)"
+        unit="đ/giờ"
+        placeholder="Ví dụ 30.000"
+        maxDigits={9}
+        defaultValue={job?.hourly_rate}
+      />
     </>
   );
 }
@@ -81,6 +90,7 @@ export function JobList({ jobs, colors, minutes }: ListProps) {
 function JobItem({ job, color, minutes }: { job: Job; color: string; minutes: number }) {
   const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
   const close = () => setDialog(null);
+  const amount = earnings(minutes, job.hourly_rate);
   const [editState, editAction, saving] = useActionState(async (prev: FormState, form: FormData) => {
     const result = await updateJob(prev, form);
     if (!result.error) close();
@@ -102,6 +112,9 @@ function JobItem({ job, color, minutes }: { job: Job; color: string; minutes: nu
           {job.description && (
             <p className="mt-1 text-sm break-words whitespace-pre-line text-muted">{job.description}</p>
           )}
+          {job.hourly_rate != null && (
+            <p className="mt-1 text-sm font-semibold text-link">{formatMoney(job.hourly_rate)}/giờ</p>
+          )}
         </div>
       </div>
       <FormMessage state={archiveState} />
@@ -110,6 +123,7 @@ function JobItem({ job, color, minutes }: { job: Job; color: string; minutes: nu
         <div>
           <p className="text-sm font-semibold text-muted">Tháng này</p>
           <p className="text-xl font-bold tracking-tight whitespace-nowrap max-[350px]:text-lg">{formatMinutes(minutes)}</p>
+          {amount !== null && <p className="text-sm font-bold text-link">{formatMoney(amount)}</p>}
         </div>
         <div className="-mr-2 -mb-2 flex">
           <button className="btn-icon" aria-label="Sửa" title="Sửa" onClick={() => setDialog("edit")}>

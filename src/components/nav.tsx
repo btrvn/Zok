@@ -11,6 +11,7 @@ const USER_LINKS: Item[] = [
   ["/jobs", "Công việc", "briefcase"],
   ["/logs", "Log", "list"],
   ["/reports", "Báo cáo", "chart"],
+  ["/salary", "Lương", "money"],
   ["/profile", "Hồ sơ", "user"],
 ];
 
@@ -19,6 +20,7 @@ const ADMIN_LINKS: Item[] = [
   ["/admin/users", "Người dùng", "users"],
   ["/admin/shifts", "Ca làm", "clock"],
   ["/admin/jobs", "Công việc", "briefcase"],
+  ["/admin/salary", "Lương", "money"],
   ["/profile", "Hồ sơ", "user"],
 ];
 
@@ -37,7 +39,7 @@ export function Nav({ isAdmin }: { isAdmin: boolean }) {
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
-            className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl py-1.5 text-xs font-bold whitespace-nowrap transition-colors max-[380px]:text-[0.6875rem] max-[350px]:text-[0.625rem] lg:h-11 lg:flex-none lg:flex-row lg:gap-3 lg:px-3.5 lg:py-0 lg:text-sm lg:focus-visible:outline-white ${
+            className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl py-1.5 text-xs font-bold whitespace-nowrap transition-colors max-[440px]:text-[0.6875rem] max-[380px]:text-[0.625rem] max-[350px]:text-[0.5625rem] lg:h-11 lg:flex-none lg:flex-row lg:gap-3 lg:px-3.5 lg:py-0 lg:text-sm lg:focus-visible:outline-white ${
               active
                 ? "text-link lg:bg-bacha lg:text-dem"
                 : "text-muted hover:text-ink lg:text-white/85 lg:hover:bg-white/10 lg:hover:text-white"

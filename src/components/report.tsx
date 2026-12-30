@@ -1,6 +1,6 @@
-import { getDayTotals, getJobTotals, sumMinutes } from "@/lib/data";
+import { getDayTotals, getJobTotals, sumAmount, sumMinutes } from "@/lib/data";
 import { chartUnit } from "@/lib/chart-data";
-import { formatMinutes } from "@/lib/format";
+import { formatMinutes, formatMoney } from "@/lib/format";
 import { DailyChart } from "./daily-chart";
 import { JobBreakdown } from "./job-breakdown";
 import { Stats } from "./stats";
@@ -15,6 +15,7 @@ type Props = {
 export async function Report({ range, userId, jobId, colors }: Props) {
   const [allJobs, days] = await Promise.all([getJobTotals(range, userId), getDayTotals(range, userId, jobId)]);
   const jobs = jobId ? allJobs.filter((job) => job.job_id === jobId) : allJobs;
+  const amount = sumAmount(jobs);
   const entryCount = jobs.reduce((sum, job) => sum + job.entry_count, 0);
 
   if (entryCount === 0) {
@@ -29,6 +30,7 @@ export async function Report({ range, userId, jobId, colors }: Props) {
       <Stats
         items={[
           ["Tổng thời gian", formatMinutes(sumMinutes(jobs))],
+          ...(amount === null ? [] : [["Tổng tiền", formatMoney(amount)] as [string, string]]),
           ["Số lượt đã hoàn tất", entryCount],
           ["Số ngày có làm", days.filter((day) => day.total_minutes > 0).length],
         ]}

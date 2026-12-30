@@ -2,7 +2,7 @@ import "server-only";
 import { createClient } from "./supabase";
 import { addDays, dayOf, startOfDay, startOfMonth, today } from "./format";
 import { isAllTime, parseRange } from "./params";
-import type { DayTotal, EntryWithJob, Job, JobTotal, Profile, Range, UserTotal } from "./types";
+import type { DayTotal, EntryWithJob, Job, JobTotal, Payment, Payroll, Profile, Range, UserTotal } from "./types";
 
 const PAGE_SIZE = 20;
 
@@ -131,3 +131,30 @@ export async function getAllJobs(): Promise<(Job & { profiles: { full_name: stri
 }
 
 export const sumMinutes = (rows: { total_minutes: number }[]) => rows.reduce((sum, row) => sum + row.total_minutes, 0);
+
+/** Tổng lương và tổng đã trả từ trước đến nay. Người dùng thường chỉ nhận được dòng của mình. */
+export async function getPayroll(): Promise<Payroll[]> {
+  const supabase = await createClient();
+  return unwrap(await supabase.rpc("payroll_summary"));
+}
+
+export const PAYMENT_LIMIT = 200;
+
+/** userId null = tất cả mọi người (chỉ admin xem được). */
+export async function getPayments(userId: string | null): Promise<Payment[]> {
+  const supabase = await createClient();
+  let query = supabase
+    .from("payments")
+    .select("*")
+    .order("paid_on", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(PAYMENT_LIMIT);
+  if (userId) query = query.eq("user_id", userId);
+  return unwrap(await query);
+}
+
+/** Null nếu không có công việc nào đặt tiền công. */
+export function sumAmount(rows: { total_amount: number | null }[]) {
+  const amounts = rows.flatMap((row) => row.total_amount ?? []);
+  return amounts.length === 0 ? null : amounts.reduce((sum, amount) => sum + amount, 0);
+}

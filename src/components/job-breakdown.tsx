@@ -1,4 +1,4 @@
-import { formatMinutes } from "@/lib/format";
+import { formatMinutes, formatMoney } from "@/lib/format";
 import { OTHER_COLOR } from "@/lib/job-colors";
 import type { JobTotal } from "@/lib/types";
 
@@ -30,6 +30,9 @@ export function JobBreakdown({ jobs, colors }: { jobs: JobTotal[]; colors: Recor
             <span className="col-start-2 text-muted">{job.entry_count} lượt</span>
             {total > 0 && (
               <span className="text-right text-muted">{Math.round((job.total_minutes / total) * 100)}%</span>
+            )}
+            {job.total_amount != null && (
+              <span className="col-start-2 col-end-4 font-semibold text-link">{formatMoney(job.total_amount)}</span>
             )}
           </li>
         ))}

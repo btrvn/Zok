@@ -38,6 +38,14 @@ export function formatMinutes(total: number) {
   return minutes === 0 ? `${hours} giờ` : `${hours} giờ ${minutes} phút`;
 }
 
+const money = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
+/** 1250000 -> "1.250.000" */
+export const formatNumber = (value: number) => money.format(value);
+export const formatMoney = (value: number) => `${formatNumber(value)} đ`;
+/** Tiền làm tròn đến đồng, giống báo cáo trong DB; null nếu công việc chưa đặt tiền công. */
+export const earnings = (minutes: number, rate: number | null | undefined) =>
+  rate == null ? null : Math.round((minutes * rate) / 60);
+
 // Ngày dạng "YYYY-MM-DD" theo giờ Việt Nam.
 export const today = () => dayKey.format(new Date());
 export const addDays = (day: string, n: number) =>
@@ -56,6 +64,8 @@ const timeOnly = new Intl.DateTimeFormat("vi-VN", {
 
 /** Ngày "YYYY-MM-DD" theo giờ Việt Nam của một thời điểm. */
 export const dayOf = (iso: string) => dayKey.format(new Date(iso));
+/** "2026-12-03" -> "03/12/2026" */
+export const formatDay = (day: string) => day.split("-").reverse().join("/");
 /** "2026-12-03" -> "Thứ Năm, 3 tháng 12" */
 export const formatDayLong = (day: string) => longDay.format(new Date(day));
 export const formatTime = (iso: string) => timeOnly.format(new Date(iso));

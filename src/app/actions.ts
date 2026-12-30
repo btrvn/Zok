@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin, requireProfile } from "@/lib/auth";
-import { formatMinutes } from "@/lib/format";
+import { formatMinutes, today } from "@/lib/format";
 import { dayParam, isUuid } from "@/lib/params";
 import { createAuthAdmin, createClient } from "@/lib/supabase";
 import type { FormState, RoleChoice, TimeEntry } from "@/lib/types";
@@ -13,6 +13,12 @@ import type { FormState, RoleChoice, TimeEntry } from "@/lib/types";
 // đang đăng nhập sau khi đã kiểm tra mật khẩu (changeEmail).
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
+/** "30.000" -> 30000; để trống -> null; không phải số -> NaN. */
+function moneyField(form: FormData, key: string) {
+  const digits = text(form, key).replace(/[.\s]/g, "");
+  if (!digits) return null;
+  return /^\d+$/.test(digits) ? Number(digits) : NaN;
+}
 const refresh = () => revalidatePath("/", "layout");
 
 function fail(error: { code?: string; message: string }): FormState {
@@ -274,15 +280,59 @@ export async function adminDeleteEntry(_: FormState, form: FormData): Promise<Fo
   return {};
 }
 
+// ---------------------------------------------------------------- Admin ghi nhận trả lương
+
+/** Không có id = ghi lần trả mới. RLS chỉ cho admin ghi, nhưng sửa sai quyền thì không báo lỗi nên kiểm tra ở đây. */
+export async function adminSavePayment(_: FormState, form: FormData): Promise<FormState> {
+  await requireAdmin();
+  const id = text(form, "id");
+  const userId = text(form, "user_id");
+  if ((id && !isUuid(id)) || !isUuid(userId)) return { error: "Người dùng hoặc lần trả lương không tồn tại." };
+  const amount = moneyField(form, "amount");
+  if (!amount || amount > 9_999_999_999) return { error: "Hãy nhập số tiền đã trả." };
+  const paidOn = dayParam(text(form, "paid_on"));
+  if (!paidOn) return { error: "Ngày trả không hợp lệ." };
+  if (paidOn > today()) return { error: "Ngày trả không được ở tương lai." };
+  const fields = { amount, paid_on: paidOn, note: text(form, "note").slice(0, 500) };
+  const supabase = await createClient();
+  const { error } = id
+    ? await supabase.from("payments").update(fields).eq("id", id)
+    : await supabase.from("payments").insert({ ...fields, user_id: userId });
+  if (error) return fail(error);
+  refresh();
+  return { ok: "Đã lưu." };
+}
+
+export async function adminDeletePayment(_: FormState, form: FormData): Promise<FormState> {
+  await requireAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase.from("payments").delete().eq("id", text(form, "id"));
+  if (error) return fail(error);
+  refresh();
+  return {};
+}
+
 // ---------------------------------------------------------------- Công việc
 
+const MAX_RATE = 100_000_000;
+
 function jobFields(form: FormData) {
-  return { name: text(form, "name").slice(0, 100), description: text(form, "description").slice(0, 1000) };
+  const rate = moneyField(form, "hourly_rate");
+  const fields = {
+    name: text(form, "name").slice(0, 100),
+    description: text(form, "description").slice(0, 1000),
+    hourly_rate: rate,
+  };
+  let error: string | null = null;
+  if (!fields.name) error = "Hãy nhập tên công việc.";
+  // So sánh kiểu này để NaN (không phải số) cũng bị loại.
+  else if (rate !== null && !(rate <= MAX_RATE)) error = "Tiền công phải là số từ 0 đến 100.000.000 đồng.";
+  return { fields, error };
 }
 
 export async function createJob(_: FormState, form: FormData): Promise<FormState> {
-  const fields = jobFields(form);
-  if (!fields.name) return { error: "Hãy nhập tên công việc." };
+  const { fields, error: invalid } = jobFields(form);
+  if (invalid) return { error: invalid };
   const supabase = await createClient();
   const { error } = await supabase.from("jobs").insert(fields);
   if (error) return fail(error);
@@ -291,8 +341,8 @@ export async function createJob(_: FormState, form: FormData): Promise<FormState
 }
 
 export async function updateJob(_: FormState, form: FormData): Promise<FormState> {
-  const fields = jobFields(form);
-  if (!fields.name) return { error: "Hãy nhập tên công việc." };
+  const { fields, error: invalid } = jobFields(form);
+  if (invalid) return { error: invalid };
   const supabase = await createClient();
   const { error } = await supabase.from("jobs").update(fields).eq("id", text(form, "id"));
   if (error) return fail(error);

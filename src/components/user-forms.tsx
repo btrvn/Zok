@@ -118,7 +118,7 @@ export function DeleteUserForm({ id, label }: { id: string; label: string }) {
     <section className="card flex flex-wrap items-center justify-between gap-4">
       <div className="min-w-0 space-y-1">
         <h2>Xoá người dùng</h2>
-        <p className="text-sm text-muted">Xoá luôn toàn bộ công việc và log chấm công của người này.</p>
+        <p className="text-sm text-muted">Xoá luôn toàn bộ công việc, log chấm công và lịch sử trả lương của người này.</p>
         <FormMessage state={state} />
       </div>
       <button className="btn text-danger" onClick={() => setOpen(true)}>
@@ -129,7 +129,7 @@ export function DeleteUserForm({ id, label }: { id: string; label: string }) {
         <form action={action} className="space-y-6">
           <input type="hidden" name="id" value={id} />
           <p className="text-sm text-muted">
-            Toàn bộ công việc và log chấm công của người này cũng bị xoá. Không khôi phục được.
+            Toàn bộ công việc, log chấm công và lịch sử trả lương của người này cũng bị xoá. Không khôi phục được.
           </p>
           <div className="flex justify-end gap-2">
             <button type="button" className="btn" onClick={() => setOpen(false)}>

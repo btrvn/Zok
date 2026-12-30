@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useOptimistic, useState } from "react";
 import { checkIn, checkOut } from "@/app/actions";
-import { dayOf, formatDate, formatMinutes } from "@/lib/format";
+import { dayOf, earnings, formatDate, formatMinutes, formatMoney } from "@/lib/format";
 import type { EntryWithJob, FormState, Range } from "@/lib/types";
 import { useNow } from "@/lib/use-now";
 import { FormMessage } from "./form-message";
@@ -17,7 +17,7 @@ const BUTTON =
 
 type Props = {
   open: EntryWithJob | null;
-  jobs: { id: string; name: string }[];
+  jobs: { id: string; name: string; hourly_rate: number | null }[];
   /** Việc chọn sẵn: theo URL, không có thì là việc làm gần nhất. */
   defaultJob: string | null;
   range: Range;
@@ -57,7 +57,14 @@ export function PunchClock({ open: savedOpen, jobs, defaultJob, range, minutes, 
       // key khác nhau để hai form không dùng chung phần tử: React reset form ra xong sẽ làm ô chọn bên dưới nhảy việc.
       <form key="out" action={action} className={`${PANEL} bg-la text-white`}>
         <p className="max-w-full text-2xl font-bold tracking-tight break-words">{open.jobs.name}</p>
-        <Running key={open.id} open={open} range={range} done={minutes[open.job_id] ?? 0} serverNow={serverNow} />
+        <Running
+          key={open.id}
+          open={open}
+          range={range}
+          done={minutes[open.job_id] ?? 0}
+          rate={jobs.find((job) => job.id === open.job_id)?.hourly_rate}
+          serverNow={serverNow}
+        />
         <button className={`${BUTTON} bg-nang text-dem focus-visible:outline-white`} disabled={pending}>
           {pending ? "Đang lưu…" : "Chấm công ra"}
         </button>
@@ -100,7 +107,11 @@ export function PunchClock({ open: savedOpen, jobs, defaultJob, range, minutes, 
       }}
       className={`${PANEL} bg-bacha text-dem`}
     >
-      <Total label={rangeLabel(range)} minutes={minutes[selected] ?? 0} />
+      <Total
+        label={rangeLabel(range)}
+        minutes={minutes[selected] ?? 0}
+        rate={jobs.find((job) => job.id === selected)?.hourly_rate}
+      />
       <div className="w-full max-w-sm space-y-4">
         <select
           name="job_id"
@@ -127,27 +138,31 @@ export function PunchClock({ open: savedOpen, jobs, defaultJob, range, minutes, 
 const rangeLabel = ({ from, to }: Range) =>
   from === to ? `Tổng ngày ${formatDate(from)}` : `Tổng từ ${formatDate(from)} đến ${formatDate(to)}`;
 
-function Total({ label, minutes }: { label: string; minutes: number }) {
+type TotalProps = { label: string; minutes: number; rate?: number | null };
+
+function Total({ label, minutes, rate }: TotalProps) {
+  const amount = earnings(minutes, rate);
   return (
     <div className="space-y-1">
       <p className="text-sm font-semibold opacity-80">{label}</p>
       <p className="text-[clamp(1.75rem,9vw,2.25rem)] leading-tight font-bold tracking-tight sm:text-5xl">{formatMinutes(minutes)}</p>
+      {amount !== null && <p className="text-xl font-bold">{formatMoney(amount)}</p>}
     </div>
   );
 }
 
-type RunningProps = { open: EntryWithJob; range: Range; done: number; serverNow: number };
+type RunningProps = { open: EntryWithJob; range: Range; done: number; rate?: number | null; serverNow: number };
 
 /** Tổng cộng cả lượt đang chạy nếu lượt đó bắt đầu trong khoảng ngày, giống cách báo cáo xếp ngày. */
-function Running({ open, range, done, serverNow }: RunningProps) {
+function Running({ open, range, done, rate, serverNow }: RunningProps) {
   const now = useNow(serverNow);
   const current = Math.max(0, Math.floor((now - Date.parse(open.check_in)) / 60_000));
   const day = dayOf(open.check_in);
   const counted = day >= range.from && day <= range.to;
   return (
     <div role="timer" className="flex flex-wrap justify-center gap-x-14 gap-y-6">
-      <Total label="Lượt này" minutes={current} />
-      <Total label={rangeLabel(range)} minutes={done + (counted ? current : 0)} />
+      <Total label="Lượt này" minutes={current} rate={rate} />
+      <Total label={rangeLabel(range)} minutes={done + (counted ? current : 0)} rate={rate} />
     </div>
   );
 }

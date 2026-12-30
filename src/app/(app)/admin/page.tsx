@@ -6,8 +6,8 @@ import { PageHeader } from "@/components/page-header";
 import { RangeFilter } from "@/components/range-filter";
 import { Stats } from "@/components/stats";
 import { requireAdmin } from "@/lib/auth";
-import { getDayTotals, getRange, getUserTotals, sumMinutes } from "@/lib/data";
-import { formatMinutes, ROLE_LABELS } from "@/lib/format";
+import { getDayTotals, getRange, getUserTotals, sumAmount, sumMinutes } from "@/lib/data";
+import { formatMinutes, formatMoney, ROLE_LABELS } from "@/lib/format";
 import { rangeQuery } from "@/lib/params";
 import type { SearchParams } from "@/lib/types";
 
@@ -17,6 +17,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Search
   await requireAdmin();
   const range = await getRange(await searchParams, null, null);
   const [users, days] = await Promise.all([getUserTotals(range), getDayTotals(range, null, null)]);
+  const amount = sumAmount(users);
   return (
     <>
       <PageHeader title="Tổng quan" />
@@ -24,6 +25,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Search
       <Stats
         items={[
           ["Tổng thời gian", formatMinutes(sumMinutes(users))],
+          ...(amount === null ? [] : [["Tổng tiền", formatMoney(amount)] as [string, string]]),
           ["Đang làm việc", users.filter((user) => user.working_on !== null).length],
           ["Người dùng", users.filter((user) => user.role !== "admin").length],
         ]}
@@ -43,6 +45,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Search
                 <th>Đang làm</th>
                 <th className="num">Số lượt</th>
                 <th className="num">Tổng thời gian</th>
+                {amount !== null && <th className="num">Tổng tiền</th>}
               </tr>
             </thead>
             <tbody>
@@ -58,6 +61,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Search
                   <td data-label="Đang làm">{user.working_on === null ? "–" : <span className="badge badge-on">{user.working_on}</span>}</td>
                   <td data-label="Số lượt" className="num">{user.entry_count}</td>
                   <td data-label="Tổng thời gian" className="num font-bold">{formatMinutes(user.total_minutes)}</td>
+                  {amount !== null && (
+                    <td data-label="Tổng tiền" className="num font-bold">
+                      {user.total_amount == null ? "–" : formatMoney(user.total_amount)}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

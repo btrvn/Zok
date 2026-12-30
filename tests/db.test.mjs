@@ -31,7 +31,7 @@ before(async () => {
     alter default privileges in schema public grant all on tables to anon, authenticated;
     alter default privileges in schema public grant all on functions to anon, authenticated;
   `);
-  for (const file of ["0001_init.sql", "0002_admin_manage.sql", "0003_admin_no_create_job.sql", "0004_admin_role_only.sql", "0005_admin_manage_entries.sql", "0006_dual_role.sql"])
+  for (const file of ["0001_init.sql", "0002_admin_manage.sql", "0003_admin_no_create_job.sql", "0004_admin_role_only.sql", "0005_admin_manage_entries.sql", "0006_dual_role.sql", "0007_hourly_rate.sql", "0008_payments.sql"])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), "utf8"));
   for (const [id, name] of [[A, "An"], [B, "Bình"], [ADMIN, "Sếp"]])
     await db.query("insert into auth.users values ($1, $2, $3)", [id, `${name}@x.vn`, { full_name: name, role: "admin" }]);
@@ -202,6 +202,57 @@ test("tài khoản có cả hai vai trò tự chuyển qua lại; người khác
   await as(ADMIN, "select admin_set_role($1, 'user')", [B]);
   assert.deepEqual(await me(), { role: "user", dual: false });
   await assert.rejects(go("admin"), code("ZK011"));
+});
+
+test("tiền công theo giờ: tính theo số phút, bỏ trống thì không có tiền", async () => {
+  const add = (name, rate) => as(B, "insert into jobs (name, hourly_rate) values ($1, $2) returning id", [name, rate]);
+  const [paid] = await add("Có tiền", 30000);
+  const [odd] = await add("Tiền lẻ", 10001);
+  const [free] = await add("Không tiền", null);
+  await assert.rejects(add("Âm", -1), code("23514"));
+  for (const [job, from, to] of [[paid, "08:00", "09:30"], [odd, "10:00", "10:50"], [free, "11:00", "12:00"]])
+    await as(ADMIN, "select admin_save_entry(null, $1, $2, $3)", [job.id, `2024-03-01T${from}+07`, `2024-03-01T${to}+07`]);
+
+  const amounts = async () => Object.fromEntries(
+    (await as(B, "select * from report_by_job('2024-03-01', '2024-03-01', $1)", [B]))
+      .map((r) => [r.job_name, r.total_amount === null ? null : Number(r.total_amount)]));
+  // 90 phút × 30.000 = 45.000; 50 phút × 10.001 = 8.334,17
+  assert.deepEqual(await amounts(), { "Có tiền": 45000, "Tiền lẻ": 8334, "Không tiền": null });
+  const users = await as(ADMIN, "select * from report_by_user('2024-03-01', '2024-03-01')");
+  const row = users.find((u) => u.user_id === B);
+  assert.deepEqual([Number(row.total_minutes), Number(row.entry_count), Number(row.total_amount)], [200, 3, 53334]);
+  assert.equal(users.find((u) => u.user_id === A).total_amount, null);
+
+  await as(B, "update jobs set hourly_rate = 60000 where id = $1", [paid.id]);
+  assert.equal((await amounts())["Có tiền"], 90000);
+});
+
+test("lương: chỉ admin ghi lần trả, mỗi người chỉ xem của mình", async () => {
+  const pay = (by, amount) =>
+    as(by, "insert into payments (user_id, amount, paid_on) values ($1, $2, '2024-03-05') returning id", [B, amount]);
+  const row = async (by) => (await as(by, "select * from payroll_summary()")).find((r) => r.user_id === B);
+  const before = await row(ADMIN);
+  // Khớp với báo cáo theo công việc của cả khoảng thời gian.
+  const jobs = await as(B, "select * from report_by_job('2000-01-01', '2100-01-01', $1)", [B]);
+  assert.equal(Number(before.earned), jobs.reduce((sum, job) => sum + Number(job.total_amount ?? 0), 0));
+  assert.ok(Number(before.earned) > 0);
+  assert.equal(Number(before.paid), 0);
+
+  await assert.rejects(pay(B, 1000), code("42501"));
+  await assert.rejects(pay(ADMIN, 0), code("23514"));
+  const [payment] = await pay(ADMIN, 50000);
+  await pay(ADMIN, 20000);
+  assert.equal(Number((await row(B)).paid), 70000);
+  assert.equal((await as(B, "select * from payroll_summary()")).length, 1);
+  assert.equal((await as(B, "select * from payments")).length, 2);
+  assert.equal((await as(A, "select * from payments")).length, 0);
+
+  assert.equal((await as(B, "update payments set amount = 1 returning id")).length, 0);
+  assert.equal((await as(B, "delete from payments returning id")).length, 0);
+  await as(ADMIN, "update payments set amount = 40000 where id = $1", [payment.id]);
+  assert.equal(Number((await row(B)).paid), 60000);
+  await as(ADMIN, "delete from payments where id = $1", [payment.id]);
+  assert.equal(Number((await row(B)).paid), 20000);
 });
 
 test("xoá tài khoản xoá luôn dữ liệu", async () => {
