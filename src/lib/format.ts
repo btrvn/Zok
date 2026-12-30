@@ -1,3 +1,12 @@
+import type { Profile, RoleChoice } from "./types";
+
+export const ROLE_LABELS: Record<RoleChoice, string> = {
+  user: "Người dùng",
+  admin: "Quản trị viên",
+  both: "Cả hai vai trò",
+};
+export const roleChoice = (profile: Profile): RoleChoice => (profile.dual ? "both" : profile.role);
+
 const TIME_ZONE = "Asia/Ho_Chi_Minh";
 const DAY_MS = 86_400_000;
 

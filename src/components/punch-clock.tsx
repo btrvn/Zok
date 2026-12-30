@@ -41,6 +41,7 @@ export function PunchClock({ open: savedOpen, jobs, defaultJob, range, minutes, 
     if (job) {
       setOpen({
         id: "optimistic",
+        user_id: "",
         job_id: job.id,
         check_in: new Date().toISOString(),
         check_out: null,

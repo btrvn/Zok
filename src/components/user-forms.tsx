@@ -2,18 +2,22 @@
 
 import { useActionState, useState } from "react";
 import { adminCreateUser, adminDeleteUser, adminSetRole } from "@/app/actions";
-import type { FormState, Profile } from "@/lib/types";
+import { ROLE_LABELS, roleChoice } from "@/lib/format";
+import type { FormState, Profile, RoleChoice } from "@/lib/types";
 import { FormMessage } from "./form-message";
 import { Icon } from "./icon";
 import { Modal } from "./modal";
 
-function RoleSelect({ role = "user" }: { role?: Profile["role"] }) {
+function RoleSelect({ role = "user" }: { role?: RoleChoice }) {
   return (
     <label className="field">
       <span>Vai trò</span>
       <select className="input" name="role" defaultValue={role}>
-        <option value="user">Người dùng</option>
-        <option value="admin">Quản trị viên</option>
+        {Object.entries(ROLE_LABELS).map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
       </select>
     </label>
   );
@@ -91,7 +95,7 @@ export function UserRoleForm({ user, isSelf }: { user: Profile; isSelf: boolean 
         {!isSelf && (
           <>
             {/* key: hiện đúng vai trò mới sau khi lưu */}
-            <RoleSelect key={user.role} role={user.role} />
+            <RoleSelect key={roleChoice(user)} role={roleChoice(user)} />
             <button className="btn-primary" disabled={pending}>
               {pending ? "Đang lưu…" : "Lưu vai trò"}
             </button>

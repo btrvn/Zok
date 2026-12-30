@@ -17,6 +17,7 @@ const USER_LINKS: Item[] = [
 const ADMIN_LINKS: Item[] = [
   ["/admin", "Tổng quan", "grid"],
   ["/admin/users", "Người dùng", "users"],
+  ["/admin/shifts", "Ca làm", "clock"],
   ["/admin/jobs", "Công việc", "briefcase"],
   ["/profile", "Hồ sơ", "user"],
 ];

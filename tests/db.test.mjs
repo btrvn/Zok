@@ -31,7 +31,7 @@ before(async () => {
     alter default privileges in schema public grant all on tables to anon, authenticated;
     alter default privileges in schema public grant all on functions to anon, authenticated;
   `);
-  for (const file of ["0001_init.sql", "0002_admin_manage.sql", "0003_admin_no_create_job.sql", "0004_admin_role_only.sql"])
+  for (const file of ["0001_init.sql", "0002_admin_manage.sql", "0003_admin_no_create_job.sql", "0004_admin_role_only.sql", "0005_admin_manage_entries.sql", "0006_dual_role.sql"])
     await db.exec(readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), "utf8"));
   for (const [id, name] of [[A, "An"], [B, "Bình"], [ADMIN, "Sếp"]])
     await db.query("insert into auth.users values ($1, $2, $3)", [id, `${name}@x.vn`, { full_name: name, role: "admin" }]);
@@ -131,6 +131,77 @@ test("admin chỉ đổi được vai trò; user thường thì không", async (
   await assert.rejects(as(ADMIN, "update profiles set email = 'x@x.vn' where id = $1", [B]), code("42501"));
   const [p] = await as(B, "select * from profiles");
   assert.deepEqual([p.full_name, p.role, p.email], ["Bình", "user", "moi@x.vn"]);
+});
+
+test("chỉ admin thêm, sửa, xoá được ca làm", async () => {
+  const save = (by, id, job, from, to) => as(by, "select admin_save_entry($1, $2, $3, $4)", [id, job, from, to]);
+  const list = (job) => as(ADMIN, "select * from time_entries where job_id = $1 order by check_in", [job]);
+  const [job] = await as(B, "insert into jobs (name) values ('Ca') returning id");
+  const [other] = await as(A, "insert into jobs (name) values ('Ca của A') returning id");
+
+  await assert.rejects(save(B, null, job.id, "2022-01-01T08:00+07", "2022-01-01T12:00+07"), code("42501"));
+  await save(ADMIN, null, job.id, "2022-01-01T08:00+07", "2022-01-01T12:00+07");
+  const [entry] = await list(job.id);
+  assert.deepEqual([entry.user_id, entry.total_minutes], [B, 240]);
+
+  // Trùng giờ, sai thứ tự, thiếu giờ ra, ở tương lai.
+  await assert.rejects(save(ADMIN, null, job.id, "2022-01-01T11:59+07", "2022-01-01T13:00+07"), code("ZK009"));
+  await assert.rejects(save(ADMIN, null, job.id, "2022-01-02T09:00+07", "2022-01-02T09:00+07"), code("ZK007"));
+  await assert.rejects(save(ADMIN, null, job.id, "2022-01-02T09:00+07", null), code("ZK007"));
+  await assert.rejects(save(ADMIN, entry.id, job.id, "2022-01-01T08:00+07", null), code("ZK007"));
+  await assert.rejects(save(ADMIN, null, job.id, "2022-01-02T09:00+07", "2999-01-01T09:00+07"), code("ZK008"));
+  // Ca liền nhau, và ca trùng giờ của người khác, thì được.
+  await save(ADMIN, null, job.id, "2022-01-01T12:00+07", "2022-01-01T13:00+07");
+  await save(ADMIN, null, other.id, "2022-01-01T08:00+07", "2022-01-01T12:00+07");
+
+  await save(ADMIN, entry.id, job.id, "2022-01-01T09:00+07", "2022-01-01T12:00+07");
+  assert.equal((await list(job.id))[0].total_minutes, 180);
+  await assert.rejects(save(ADMIN, entry.id, other.id, "2022-01-01T09:00+07", "2022-01-01T10:00+07"), code("ZK001"));
+
+  // Ca đang mở: không kéo lùi qua ca khác được; sửa giờ vào mà vẫn mở, rồi chấm ra giúp.
+  await as(B, "select check_in($1)", [job.id]);
+  const open = (await list(job.id)).at(-1);
+  await assert.rejects(save(ADMIN, open.id, job.id, "2022-01-01T08:00+07", null), code("ZK009"));
+  await db.query("delete from time_entries where user_id = $1 and check_in > '2022-02-01Z' and id <> $2", [B, open.id]);
+  await save(ADMIN, open.id, job.id, "2022-02-01T08:00+07", null);
+  await assert.rejects(save(ADMIN, null, job.id, "2022-02-02T08:00+07", "2022-02-02T09:00+07"), code("ZK009"));
+  await save(ADMIN, open.id, job.id, "2022-02-01T08:00+07", "2022-02-01T09:00+07");
+  await assert.rejects(as(B, "select check_out()"), code("ZK002"));
+
+  await assert.rejects(as(B, "select admin_delete_entry($1)", [entry.id]), code("42501"));
+  await as(ADMIN, "select admin_delete_entry($1)", [entry.id]);
+  await assert.rejects(as(ADMIN, "select admin_delete_entry($1)", [entry.id]), code("ZK010"));
+  assert.equal((await list(job.id)).length, 2);
+});
+
+test("tài khoản có cả hai vai trò tự chuyển qua lại; người khác thì không", async () => {
+  const go = (role) => as(B, "select switch_role($1)", [role]);
+  const me = async () => (await as(B, "select role, dual from profiles where id = $1", [B]))[0];
+  await assert.rejects(go("admin"), code("ZK011"));
+  await assert.rejects(as(B, "update profiles set dual = true"), code("42501"));
+  await assert.rejects(as(B, "select admin_set_role($1, 'both')", [B]), code("42501"));
+
+  await as(ADMIN, "select admin_set_role($1, 'both')", [B]);
+  assert.deepEqual(await me(), { role: "user", dual: true });
+  await assert.rejects(as(B, "select admin_delete_entry($1)", [B]), code("42501"));
+  const [job] = await as(B, "insert into jobs (name) values ('Hai vai') returning id");
+  await as(B, "select check_in($1)", [job.id]);
+
+  // Đang có ca mở vẫn chuyển được; ở vai trò admin thì xem được mọi người nhưng không chấm công.
+  await go("admin");
+  assert.equal((await as(B, "select * from profiles")).length, 3);
+  await assert.rejects(as(B, "select check_in($1)", [job.id]), code("ZK003"));
+  const report = await as(ADMIN, "select role from report_by_user('2022-01-01', '2022-01-02') where user_id = $1", [B]);
+  assert.equal(report[0].role, "both");
+  await as(ADMIN, "select admin_save_entry(null, $1, '2023-01-01T08:00+07', '2023-01-01T09:00+07')", [job.id]);
+  await assert.rejects(go("boss"), code("23514"));
+  await assert.rejects(as(ADMIN, "select admin_set_role($1, 'admin')", [B]), code("ZK005"));
+  await go("user");
+  await as(B, "select check_out()");
+
+  await as(ADMIN, "select admin_set_role($1, 'user')", [B]);
+  assert.deepEqual(await me(), { role: "user", dual: false });
+  await assert.rejects(go("admin"), code("ZK011"));
 });
 
 test("xoá tài khoản xoá luôn dữ liệu", async () => {

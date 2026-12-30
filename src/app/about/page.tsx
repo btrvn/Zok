@@ -28,14 +28,14 @@ const RULES = [
     body: "Bạn chấm ra khỏi việc này rồi mới vào việc khác, nên không có giờ nào bị tính hai lần.",
   },
   {
-    title: "Log không sửa được",
-    body: "Người dùng và quản trị viên đều không sửa được log trong ứng dụng. Con số bạn thấy là con số đã ghi.",
+    title: "Bạn không tự sửa được log",
+    body: "Người dùng không sửa hay xoá được log của mình. Khi bạn quên chấm công hoặc ghi nhầm, quản trị viên có thể thêm, sửa hoặc xoá ca.",
   },
 ];
 
 const ACCESS = [
   ["Bạn", "Xem và quản lý công việc, log, báo cáo của riêng mình."],
-  ["Quản trị viên", "Xem log và báo cáo của mọi người, quản lý tài khoản và công việc. Không xem được mật khẩu, không chấm công thay ai."],
+  ["Quản trị viên", "Xem log và báo cáo của mọi người, quản lý tài khoản, công việc và ca làm. Không xem được mật khẩu."],
   ["Người dùng khác", "Không thấy gì của bạn."],
 ];
 

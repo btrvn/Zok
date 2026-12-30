@@ -3,7 +3,7 @@ import { Avatar } from "@/components/avatar";
 import { PageHeader } from "@/components/page-header";
 import { EmailForm, PasswordForm, ProfileForm } from "@/components/profile-form";
 import { requireProfile } from "@/lib/auth";
-import { formatDate } from "@/lib/format";
+import { formatDate, ROLE_LABELS, roleChoice } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Hồ sơ" };
 
@@ -19,7 +19,7 @@ export default async function ProfilePage() {
           <h2 className="text-2xl break-words">{name}</h2>
           <p className="font-medium break-words">{profile.email}</p>
           <p className="text-sm font-medium">
-            {profile.role === "admin" ? "Quản trị viên" : "Người dùng"}, tham gia ngày {formatDate(profile.created_at)}
+            {ROLE_LABELS[roleChoice(profile)]}, tham gia ngày {formatDate(profile.created_at)}
           </p>
         </div>
       </section>

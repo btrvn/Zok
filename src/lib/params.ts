@@ -8,7 +8,8 @@ export const isUuid = (value: string) => UUID.test(value);
 
 const str = (value: Params[string]) => (typeof value === "string" ? value : "");
 
-function dayParam(value: Params[string]) {
+/** "YYYY-MM-DD" có thật, từ năm 2000; không hợp lệ thì trả về null. */
+export function dayParam(value: Params[string]) {
   const day = str(value);
   if (!/^20\d{2}-\d{2}-\d{2}$/.test(day)) return null;
   const time = Date.parse(day);
@@ -34,6 +35,11 @@ export const rangeQuery = ({ from, to, all }: Range): Record<string, string> => 
 export function parseJob(params: Params) {
   const job = str(params.job);
   return isUuid(job) ? job : null;
+}
+
+export function parseUser(params: Params) {
+  const user = str(params.user);
+  return isUuid(user) ? user : null;
 }
 
 export function parsePage(params: Params) {

@@ -11,9 +11,11 @@ type Props = {
   jobs?: { id: string; name: string }[];
   /** Có jobId mà không có jobs: giữ nguyên công việc, không cho chọn ở đây. */
   jobId?: string | null;
+  users?: { id: string; name: string }[];
+  userId?: string | null;
 };
 
-export function RangeFilter({ path, range, jobs, jobId }: Props) {
+export function RangeFilter({ path, range, jobs, jobId, users, userId }: Props) {
   const now = today();
   const presets: [label: string, range: Range][] = [
     ["7 ngày", { from: addDays(now, -6), to: now }],
@@ -25,10 +27,23 @@ export function RangeFilter({ path, range, jobs, jobId }: Props) {
     <div className="card flex flex-wrap items-end justify-between gap-4 sm:py-5">
       {/* key: để ô nhập cập nhật theo URL khi bấm các nút chọn nhanh */}
       <Form
-        key={`${range.from}${range.to}${jobId}`}
+        key={`${range.from}${range.to}${jobId}${userId}`}
         action={path}
         className="grid w-full grid-cols-2 items-end max-[350px]:grid-cols-1 gap-3 sm:flex sm:w-auto sm:flex-wrap"
       >
+        {users && (
+          <label className="field max-sm:col-span-full">
+            <span className="text-muted">Người dùng</span>
+            <select className="input sm:w-48" name="user" defaultValue={userId ?? ""}>
+              <option value="">Tất cả</option>
+              {users.map((user) => (
+                <option key={user.id} value={user.id}>
+                  {user.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {jobs && (
           <label className="field max-sm:col-span-full">
             <span className="text-muted">Công việc</span>
@@ -50,7 +65,11 @@ export function RangeFilter({ path, range, jobs, jobId }: Props) {
       <div className="flex gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2">
         {presets.map(([label, preset]) => {
           const active = preset.all ? range.all : !range.all && range.from === preset.from && range.to === preset.to;
-          const query = new URLSearchParams({ ...rangeQuery(preset), ...(jobId ? { job: jobId } : {}) });
+          const query = new URLSearchParams({
+            ...rangeQuery(preset),
+            ...(jobId ? { job: jobId } : {}),
+            ...(userId ? { user: userId } : {}),
+          });
           return (
             <Link
               key={label}

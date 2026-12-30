@@ -5,11 +5,12 @@ Next.js (Vercel) + Supabase. Không có backend riêng: server actions của Nex
 ## Chức năng
 
 - **User**: đăng ký, đăng nhập, xem/sửa hồ sơ, đổi email đăng nhập, đổi mật khẩu, thêm/sửa/lưu trữ/xoá công việc, chấm công vào/ra, xem log theo công việc và ngày, báo cáo dạng biểu đồ.
-- **Admin**: thêm/xoá người dùng, đổi vai trò (họ tên và email của người khác chỉ đọc; không xem hay đổi được mật khẩu của họ), sửa/lưu trữ/xoá (không thêm) công việc của từng người, xem tổng quan, báo cáo và log. Admin không chấm công.
+- **Admin**: thêm/xoá người dùng, đổi vai trò (họ tên và email của người khác chỉ đọc; không xem hay đổi được mật khẩu của họ), sửa/lưu trữ/xoá (không thêm) công việc của từng người, thêm/sửa/xoá ca làm, xem tổng quan, báo cáo và log. Admin không chấm công.
+- **Cả hai vai trò**: admin gán cho một tài khoản, người đó có nút gạt User/Admin để tự chuyển. Quyền luôn theo vai trò đang dùng.
 
 Quy tắc:
 
-- Giờ vào/ra lấy từ DB, không lấy từ máy người dùng. Log không sửa hay xoá được từ ứng dụng.
+- Giờ vào/ra lấy từ DB, không lấy từ máy người dùng. Người dùng không sửa hay xoá được log; chỉ admin thêm/sửa/xoá được ca, và giờ admin nhập không được ở tương lai hay trùng ca khác của cùng người.
 - Tổng thời gian tính theo phút: số giây lẻ trên 30 thì lên 1 phút, từ 30 trở xuống thì bỏ.
 - Mỗi người chỉ có một lượt chấm công đang mở tại một thời điểm.
 - Công việc đã có log thì không xoá được, chỉ lưu trữ.

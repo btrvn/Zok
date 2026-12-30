@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/page-header";
 import { CreateUserForm } from "@/components/user-forms";
 import { requireAdmin } from "@/lib/auth";
 import { getProfiles } from "@/lib/data";
-import { formatDate } from "@/lib/format";
+import { formatDate, ROLE_LABELS, roleChoice } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Người dùng" };
 
@@ -38,8 +38,8 @@ export default async function AdminUsersPage() {
                 </td>
                 <td data-label="Email">{user.email}</td>
                 <td data-label="Vai trò">
-                  <span className={`badge ${user.role === "admin" ? "badge-on" : ""}`}>
-                    {user.role === "admin" ? "Quản trị viên" : "Người dùng"}
+                  <span className={`badge ${roleChoice(user) !== "user" ? "badge-on" : ""}`}>
+                    {ROLE_LABELS[roleChoice(user)]}
                   </span>
                 </td>
                 <td data-label="Ngày tham gia" className="whitespace-nowrap tabular-nums">{formatDate(user.created_at)}</td>

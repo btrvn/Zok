@@ -52,15 +52,16 @@ export async function getRange(params: Parameters<typeof parseRange>[0], userId:
   return { from: first ? dayOf(first.check_in) : to, to, all: true };
 }
 
-export async function getEntries(userId: string, range: Range, jobId: string | null, page: number) {
+/** userId null = tất cả mọi người (chỉ admin xem được). */
+export async function getEntries(userId: string | null, range: Range, jobId: string | null, page: number) {
   const supabase = await createClient();
   const filtered = (columns: string, head: boolean) => {
     let query = supabase
       .from("time_entries")
       .select(columns, { count: "exact", head })
-      .eq("user_id", userId)
       .gte("check_in", startOfDay(range.from))
       .lt("check_in", startOfDay(addDays(range.to, 1)));
+    if (userId) query = query.eq("user_id", userId);
     if (jobId) query = query.eq("job_id", jobId);
     return query;
   };

@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin, requireProfile } from "@/lib/auth";
 import { formatMinutes } from "@/lib/format";
-import { isUuid } from "@/lib/params";
+import { dayParam, isUuid } from "@/lib/params";
 import { createAuthAdmin, createClient } from "@/lib/supabase";
-import type { FormState, TimeEntry } from "@/lib/types";
+import type { FormState, RoleChoice, TimeEntry } from "@/lib/types";
 
 // Các câu lệnh chạy bằng phiên của người dùng và bị RLS giới hạn nên không kiểm tra quyền lại.
 // Riêng createAuthAdmin() bỏ qua phân quyền: luôn gọi requireAdmin() trước, hoặc chỉ dùng trên chính tài khoản
@@ -30,6 +30,14 @@ function fail(error: { code?: string; message: string }): FormState {
     case "ZK006":
     case "user_not_found":
       return { error: "Người dùng không tồn tại." };
+    case "ZK007":
+      return { error: "Giờ ra phải sau giờ vào." };
+    case "ZK008":
+      return { error: "Giờ vào và giờ ra không được ở tương lai." };
+    case "ZK009":
+      return { error: "Ca này trùng giờ với một ca khác của người này." };
+    case "ZK010":
+      return { error: "Ca làm không tồn tại hoặc đã bị xoá." };
     case "same_password":
       return { error: "Mật khẩu mới phải khác mật khẩu hiện tại." };
     case "23505":
@@ -93,6 +101,16 @@ export async function logout() {
   redirect("/login");
 }
 
+/** Chỉ tài khoản có cả hai vai trò chuyển được; hàm trong DB kiểm tra. */
+export async function switchRole(form: FormData) {
+  const role = form.get("role") === "admin" ? "admin" : "user";
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("switch_role", { p_role: role });
+  if (error) throw new Error(error.message);
+  refresh();
+  redirect(role === "admin" ? "/admin" : "/");
+}
+
 export async function updateProfile(_: FormState, form: FormData): Promise<FormState> {
   const fullName = text(form, "full_name").slice(0, 100);
   if (!fullName) return { error: "Hãy nhập họ tên." };
@@ -151,7 +169,10 @@ export async function changePassword(_: FormState, form: FormData): Promise<Form
 
 // ---------------------------------------------------------------- Admin quản lý người dùng
 
-const roleField = (form: FormData) => (form.get("role") === "admin" ? "admin" : "user");
+function roleField(form: FormData): RoleChoice {
+  const role = form.get("role");
+  return role === "admin" || role === "both" ? role : "user";
+}
 
 export async function adminCreateUser(_: FormState, form: FormData): Promise<FormState> {
   await requireAdmin();
@@ -171,11 +192,12 @@ export async function adminCreateUser(_: FormState, form: FormData): Promise<For
   });
   if (error) return { ...fail(error), ...values };
   refresh();
-  if (roleField(form) === "admin") {
+  const role = roleField(form);
+  if (role !== "user") {
     const supabase = await createClient();
     const { error: roleError } = await supabase.rpc("admin_set_role", {
       p_user: data.user.id,
-      p_role: "admin",
+      p_role: role,
     });
     if (roleError) {
       console.error(roleError);
@@ -206,6 +228,50 @@ export async function adminDeleteUser(_: FormState, form: FormData): Promise<For
   if (error) return fail(error);
   refresh();
   redirect("/admin/users");
+}
+
+// ---------------------------------------------------------------- Admin quản lý ca làm
+
+/** Ghép ô ngày và ô giờ (giờ Việt Nam) thành thời điểm; null nếu nhập sai. */
+function momentField(form: FormData, name: string) {
+  const day = dayParam(text(form, `${name}_day`));
+  const time = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(text(form, `${name}_time`));
+  if (!day || !time) return null;
+  const [, hour, minute, second = "00"] = time;
+  if (Number(hour) > 23 || Number(minute) > 59 || Number(second) > 59) return null;
+  return `${day}T${hour.padStart(2, "0")}:${minute}:${second}+07:00`;
+}
+
+/** Không có id = thêm ca mới. Quyền admin do hàm trong DB kiểm tra. */
+export async function adminSaveEntry(_: FormState, form: FormData): Promise<FormState> {
+  const id = text(form, "id");
+  const jobId = text(form, "job_id");
+  if (id && !isUuid(id)) return { error: "Ca làm không tồn tại hoặc đã bị xoá." };
+  if (!isUuid(jobId)) return { error: "Hãy chọn công việc." };
+  const checkIn = momentField(form, "in");
+  const running = form.get("running") === "on";
+  const checkOut = running ? null : momentField(form, "out");
+  if (!checkIn || (!running && !checkOut)) return { error: "Ngày hoặc giờ không hợp lệ." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_save_entry", {
+    p_id: id || null,
+    p_job: jobId,
+    p_in: checkIn,
+    p_out: checkOut,
+  });
+  if (error) return fail(error);
+  refresh();
+  return { ok: id ? "Đã lưu." : "Đã thêm ca." };
+}
+
+export async function adminDeleteEntry(_: FormState, form: FormData): Promise<FormState> {
+  const id = text(form, "id");
+  if (!isUuid(id)) return { error: "Ca làm không tồn tại hoặc đã bị xoá." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_delete_entry", { p_id: id });
+  if (error) return fail(error);
+  refresh();
+  return {};
 }
 
 // ---------------------------------------------------------------- Công việc

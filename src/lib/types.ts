@@ -2,9 +2,15 @@ export type Profile = {
   id: string;
   email: string;
   full_name: string;
+  /** Vai trò đang dùng. */
   role: "user" | "admin";
+  /** Có cả hai vai trò, tự chuyển qua lại được. */
+  dual: boolean;
   created_at: string;
 };
+
+/** Vai trò admin gán cho một người. */
+export type RoleChoice = Profile["role"] | "both";
 
 export type Job = {
   id: string;
@@ -17,6 +23,7 @@ export type Job = {
 
 export type TimeEntry = {
   id: string;
+  user_id: string;
   job_id: string;
   check_in: string;
   check_out: string | null;
@@ -30,7 +37,7 @@ export type UserTotal = {
   user_id: string;
   full_name: string;
   email: string;
-  role: Profile["role"];
+  role: RoleChoice;
   total_minutes: number;
   entry_count: number;
   working_on: string | null;

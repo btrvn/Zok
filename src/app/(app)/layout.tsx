@@ -5,6 +5,7 @@ import { Credit } from "@/components/credit";
 import { Icon } from "@/components/icon";
 import { Logo } from "@/components/logo";
 import { Nav } from "@/components/nav";
+import { RoleSwitch } from "@/components/role-switch";
 import { requireProfile } from "@/lib/auth";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -18,6 +19,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Logo bare />
           </Link>
         </div>
+        {profile.dual && <RoleSwitch role={profile.role} />}
         <Nav isAdmin={profile.role === "admin"} />
         <div className="flex items-center gap-3 lg:mt-auto lg:border-t lg:border-white/20 lg:py-4">
           <Avatar name={name} className="size-9 text-sm" />
