@@ -46,7 +46,7 @@ export type UserTotal = {
   total_amount: number | null;
 };
 
-export type Payment = { id: string; user_id: string; amount: number; paid_on: string; note: string; created_at: string };
+export type Payment = { id: string; user_id: string; amount: number; paid_on: string; note: string; created_by: string | null; created_at: string };
 export type Payroll = { user_id: string; full_name: string; email: string; role: RoleChoice; earned: number; paid: number };
 
 /** all: từ lượt chấm công đầu tiên đến hôm nay. */

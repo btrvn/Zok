@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/page-header";
+import { PayButton } from "@/components/payment-forms";
 import { PaymentList } from "@/components/payment-list";
 import { Stats } from "@/components/stats";
 import { requireUser } from "@/lib/auth";
@@ -14,7 +15,9 @@ export default async function SalaryPage() {
   const { earned, paid } = payroll.find((row) => row.user_id === id) ?? { earned: 0, paid: 0 };
   return (
     <>
-      <PageHeader title="Lương" />
+      <PageHeader title="Lương">
+        <PayButton userId={id} title="Bạn đã được trả lương" owed={earned - paid} primary />
+      </PageHeader>
       <Stats
         wide
         items={[
@@ -28,7 +31,7 @@ export default async function SalaryPage() {
       </p>
       <section className="card space-y-5">
         <h2>Các lần được trả</h2>
-        <PaymentList payments={payments} />
+        <PaymentList payments={payments} viewerId={id} />
       </section>
     </>
   );

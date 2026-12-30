@@ -11,10 +11,11 @@ type Props = {
   placeholder?: string;
   maxDigits: number;
   required?: boolean;
+  onValue?: (value: number) => void;
 };
 
 /** Ô nhập tiền, tự thêm dấu chấm ngăn hàng nghìn khi gõ. Server đọc lại bằng moneyField(). */
-export function MoneyInput({ name, label, unit, defaultValue, placeholder, maxDigits, required }: Props) {
+export function MoneyInput({ name, label, unit, defaultValue, placeholder, maxDigits, required, onValue }: Props) {
   const [value, setValue] = useState(defaultValue == null ? "" : formatNumber(defaultValue));
   return (
     <label className="field">
@@ -31,6 +32,7 @@ export function MoneyInput({ name, label, unit, defaultValue, placeholder, maxDi
           onChange={(event) => {
             const digits = event.target.value.replace(/\D/g, "").slice(0, maxDigits);
             setValue(digits && formatNumber(Number(digits)));
+            onValue?.(Number(digits));
           }}
         />
         <span className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-muted">{unit}</span>

@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
-import { adminDeletePayment, adminSavePayment } from "@/app/actions";
+import { deletePayment, savePayment } from "@/app/actions";
 import { formatDay, formatMoney, today } from "@/lib/format";
 import type { FormState, Payment } from "@/lib/types";
 import { DateInput } from "./date-input";
@@ -10,11 +10,14 @@ import { Icon } from "./icon";
 import { Modal } from "./modal";
 import { MoneyInput } from "./money-input";
 
+/** owed: số còn nợ trước khi trả, chỉ truyền khi ghi lần mới. */
 type FormProps = { userId: string; payment?: Payment; owed?: number; onSaved: () => void };
 
-function PaymentForm({ userId, payment, owed = 0, onSaved }: FormProps) {
+function PaymentForm({ userId, payment, owed, onSaved }: FormProps) {
+  const [amount, setAmount] = useState(0);
+  const rest = owed === undefined ? 0 : owed - amount;
   const [state, action, pending] = useActionState(async (prev: FormState, form: FormData) => {
-    const result = await adminSavePayment(prev, form);
+    const result = await savePayment(prev, form);
     if (!result.error) onSaved();
     return result;
   }, {});
@@ -36,8 +39,15 @@ function PaymentForm({ userId, payment, owed = 0, onSaved }: FormProps) {
         unit="đ"
         maxDigits={10}
         required
-        defaultValue={payment?.amount ?? (owed > 0 ? owed : null)}
+        defaultValue={payment?.amount}
+        onValue={setAmount}
       />
+      {owed !== undefined && (
+        <p className="flex justify-between gap-3 rounded-xl bg-tint px-3.5 py-3 text-sm font-semibold" aria-live="polite">
+          <span className="text-muted">{rest < 0 ? "Trả dư" : "Còn nợ sau khi trừ"}</span>
+          <span className="font-bold">{formatMoney(Math.abs(rest))}</span>
+        </p>
+      )}
       <DateInput name="paid_on" label="Ngày trả" defaultValue={payment?.paid_on ?? today()} />
       <label className="field">
         <span>Ghi chú (không bắt buộc)</span>
@@ -51,14 +61,16 @@ function PaymentForm({ userId, payment, owed = 0, onSaved }: FormProps) {
   );
 }
 
-export function PayButton({ userId, name, owed }: { userId: string; name: string; owed: number }) {
+type PayProps = { userId: string; title: string; owed: number; primary?: boolean };
+
+export function PayButton({ userId, title, owed, primary }: PayProps) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="btn" onClick={() => setOpen(true)}>
-        Ghi nhận trả lương
+      <button className={primary ? "btn-primary" : "btn"} onClick={() => setOpen(true)}>
+        Đã trả
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} title={`Đã trả lương cho ${name}`}>
+      <Modal open={open} onClose={() => setOpen(false)} title={title}>
         <PaymentForm userId={userId} owed={owed} onSaved={() => setOpen(false)} />
       </Modal>
     </>
@@ -69,7 +81,7 @@ export function PaymentActions({ payment }: { payment: Payment }) {
   const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
   const close = () => setDialog(null);
   const [state, action, pending] = useActionState(async (prev: FormState, form: FormData) => {
-    const result = await adminDeletePayment(prev, form);
+    const result = await deletePayment(prev, form);
     if (!result.error) close();
     return result;
   }, {});

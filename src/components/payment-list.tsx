@@ -3,8 +3,15 @@ import { formatDay, formatMoney } from "@/lib/format";
 import type { Payment } from "@/lib/types";
 import { PaymentActions } from "./payment-forms";
 
-/** names: chỉ truyền ở trang admin, hiện tên người nhận và nút sửa, xoá. */
-export function PaymentList({ payments, names }: { payments: Payment[]; names?: Record<string, string> }) {
+type Props = {
+  payments: Payment[];
+  /** Chỉ truyền ở trang admin: hiện tên người nhận, sửa và xoá được mọi lần trả. */
+  names?: Record<string, string>;
+  /** Người đang xem: sửa và xoá được những lần do chính mình ghi. */
+  viewerId?: string;
+};
+
+export function PaymentList({ payments, names, viewerId }: Props) {
   if (payments.length === 0) return <p className="text-sm text-muted">Chưa có lần trả lương nào.</p>;
   return (
     <>
@@ -19,7 +26,7 @@ export function PaymentList({ payments, names }: { payments: Payment[]; names?: 
               </p>
               {payment.note && <p className="text-muted">{payment.note}</p>}
             </div>
-            {names && <PaymentActions payment={payment} />}
+            {(names || payment.created_by === viewerId) && <PaymentActions payment={payment} />}
           </li>
         ))}
       </ul>

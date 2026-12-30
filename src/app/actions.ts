@@ -280,11 +280,14 @@ export async function adminDeleteEntry(_: FormState, form: FormData): Promise<Fo
   return {};
 }
 
-// ---------------------------------------------------------------- Admin ghi nhận trả lương
+// ---------------------------------------------------------------- Ghi nhận trả lương
 
-/** Không có id = ghi lần trả mới. RLS chỉ cho admin ghi, nhưng sửa sai quyền thì không báo lỗi nên kiểm tra ở đây. */
-export async function adminSavePayment(_: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+// Người dùng ghi cho mình và sửa, xoá lần do mình ghi; admin làm được với mọi người. RLS kiểm tra quyền.
+// Sửa, xoá sai quyền thì RLS không báo lỗi mà trả về 0 dòng.
+const NO_PAYMENT: FormState = { error: "Lần trả này không còn, hoặc do quản trị viên ghi nên bạn không sửa được." };
+
+/** Không có id = ghi lần trả mới. */
+export async function savePayment(_: FormState, form: FormData): Promise<FormState> {
   const id = text(form, "id");
   const userId = text(form, "user_id");
   if ((id && !isUuid(id)) || !isUuid(userId)) return { error: "Người dùng hoặc lần trả lương không tồn tại." };
@@ -295,19 +298,20 @@ export async function adminSavePayment(_: FormState, form: FormData): Promise<Fo
   if (paidOn > today()) return { error: "Ngày trả không được ở tương lai." };
   const fields = { amount, paid_on: paidOn, note: text(form, "note").slice(0, 500) };
   const supabase = await createClient();
-  const { error } = id
-    ? await supabase.from("payments").update(fields).eq("id", id)
-    : await supabase.from("payments").insert({ ...fields, user_id: userId });
+  const { data, error } = id
+    ? await supabase.from("payments").update(fields).eq("id", id).select("id")
+    : await supabase.from("payments").insert({ ...fields, user_id: userId }).select("id");
   if (error) return fail(error);
+  if (data.length === 0) return NO_PAYMENT;
   refresh();
   return { ok: "Đã lưu." };
 }
 
-export async function adminDeletePayment(_: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+export async function deletePayment(_: FormState, form: FormData): Promise<FormState> {
   const supabase = await createClient();
-  const { error } = await supabase.from("payments").delete().eq("id", text(form, "id"));
+  const { data, error } = await supabase.from("payments").delete().eq("id", text(form, "id")).select("id");
   if (error) return fail(error);
+  if (data.length === 0) return NO_PAYMENT;
   refresh();
   return {};
 }

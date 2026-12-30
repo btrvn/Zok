@@ -67,7 +67,7 @@ export default async function AdminSalaryPage({ searchParams }: { searchParams: 
                         {owed < 0 ? `Trả dư ${formatMoney(-owed)}` : formatMoney(owed)}
                       </td>
                       <td className="text-right max-md:mt-3">
-                        <PayButton userId={row.user_id} name={names[row.user_id]} owed={owed} />
+                        <PayButton userId={row.user_id} title={`Đã trả lương cho ${names[row.user_id]}`} owed={owed} />
                       </td>
                     </tr>
                   );

@@ -13,7 +13,7 @@ Quy tắc:
 - Giờ vào/ra lấy từ DB, không lấy từ máy người dùng. Người dùng không sửa hay xoá được log; chỉ admin thêm/sửa/xoá được ca, và giờ admin nhập không được ở tương lai hay trùng ca khác của cùng người.
 - Tổng thời gian tính theo phút: số giây lẻ trên 30 thì lên 1 phút, từ 30 trở xuống thì bỏ.
 - Tiền công theo giờ đặt cho từng công việc, không bắt buộc. Tiền = tổng số phút × mức hiện tại / 60, làm tròn đến đồng; đổi mức thì các ca cũ cũng tính lại.
-- Tab Lương: tổng lương từ trước đến nay, đã trả và còn nợ. Admin ghi nhận từng lần trả; người dùng chỉ xem.
+- Tab Lương: tổng lương từ trước đến nay, đã trả và còn nợ. Người dùng tự ghi số tiền mình đã được trả và sửa/xoá lần do mình ghi; admin ghi/sửa/xoá được của mọi người.
 - Mỗi người chỉ có một lượt chấm công đang mở tại một thời điểm.
 - Công việc đã có log thì không xoá được, chỉ lưu trữ.
 - Ngày tính theo giờ Việt Nam; ca qua đêm tính vào ngày chấm công vào.
